@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#007bff" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Cash Counter App</title>
+  <style>
+    body {font-family: Arial, sans-serif;margin: 10px;background: #f8f9fa;color: #333;}
+    table {border-collapse: collapse;width: 100%;margin-top: 15px;}
+    th, td {border: 1px solid #ccc;text-align: center;padding: 6px;}
+    th {background: #007bff;color: white;}
+    .controls button {font-size: 1rem;margin: 0 2px;padding: 5px 10px;border-radius: 5px;border: none;cursor: pointer;background: #007bff;color: white;}
+    .controls button:active {transform: scale(0.95);}
+    .controls input {width: 50px;text-align: center;}
+    .total {margin-top: 15px;font-weight: bold;text-align: right;background: #e9ecef;padding: 10px;border-radius: 5px;}
+    @media (max-width: 600px) {table, th, td {font-size: 0.85rem;padding: 4px;}.controls button {padding: 4px 8px;}.controls input {width: 40px;}}
+  </style>
+</head>
+<body>
+  <h2>💵 Cash Counter App</h2>
+  <table id="cashTable">
+    <thead><tr><th>Unit</th><th>฿1,000</th><th>฿500</th><th>฿100</th><th>฿50</th><th>฿20</th></tr></thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+  <div class="total" id="totalValue">Total: ฿0</div>
+  <script>
+    const denominations = [1000, 500, 100, 50, 20];
+    const units = [{ name: 'Bundle (1000 pcs)', value: 1000 },{ name: 'Brick (100 pcs)', value: 100 },{ name: 'Loose (pcs)', value: 1 }];
+    const tableBody = document.getElementById('tableBody');
+    units.forEach(unit => {
+      const row = document.createElement('tr');
+      const unitCell = document.createElement('td');
+      unitCell.textContent = unit.name;
+      row.appendChild(unitCell);
+      denominations.forEach(denom => {
+        const cell = document.createElement('td');
+        const controls = document.createElement('div');
+        controls.classList.add('controls');
+        const minus10 = document.createElement('button'); minus10.textContent = '-10';
+        const minus1 = document.createElement('button'); minus1.textContent = '−';
+        const input = document.createElement('input'); input.type = 'number'; input.value = 0;
+        const plus1 = document.createElement('button'); plus1.textContent = '+';
+        const plus10 = document.createElement('button'); plus10.textContent = '+10';
+        [minus10, minus1, plus1, plus10].forEach(btn => {
+          btn.addEventListener('click', () => {
+            let val = parseInt(input.value) || 0;
+            if (btn.textContent === '−') val -= 1;
+            if (btn.textContent === '+') val += 1;
+            if (btn.textContent === '+10') val += 10;
+            if (btn.textContent === '-10') val -= 10;
+            if (val < 0) val = 0;
+            input.value = val;
+            calculateTotal();
+          });
+        });
+        input.addEventListener('input', calculateTotal);
+        controls.append(minus10, minus1, input, plus1, plus10);
+        cell.appendChild(controls);
+        row.appendChild(cell);
+      });
+      tableBody.appendChild(row);
+    });
+    function calculateTotal() {
+      let total = 0;
+      [...tableBody.rows].forEach((row, i) => {
+        [...row.cells].slice(1).forEach((cell, j) => {
+          const count = parseInt(cell.querySelector('input').value) || 0;
+          total += count * units[i].value * denominations[j];
+        });
+      });
+      document.getElementById('totalValue').textContent = `Total: ฿${total.toLocaleString()}`;
+    }
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js').then(() => {
+          console.log('Service Worker Registered');
+        });
+      });
+    }
+  </script>
+</body>
+</html>
+{
+  "name": "Cash Counter App",
+  "short_name": "Cash Counter",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#007bff",
+  "icons": [
+    {"src": "icon-192.png","sizes": "192x192","type": "image/png"},
+    {"src": "icon-512.png","sizes": "512x512","type": "image/png"}
+  ]
+}
+self.addEventListener("install", (e) => {
+  e.waitUntil(
+    caches.open("cash-counter-v1").then((cache) => {
+      return cache.addAll(["./", "./index.html", "./manifest.json"]);
+    })
+  );
+});
+
+self.addEventListener("fetch", (e) => {
+  e.respondWith(
+    caches.match(e.request).then((response) => {
+      return response || fetch(e.request);
+    })
+  );
+});
